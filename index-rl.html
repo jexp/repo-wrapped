@@ -43,6 +43,8 @@ a{color:var(--e)}</style></head><body>
 <div class="card wide" style="margin-top:16px"><h2>Where the work landed</h2><p id="archp">Architecture overlay from the commit history in the graph: box colour = share of changed lines in that component; arrows point to what a component builds on.</p><div id="arch"></div></div>
 <div class="grid" style="margin-top:16px">
 <div class="card"><h2>People</h2><p>Merged PRs and lines by author (open tickets assigned)</p><div id="who"></div></div>
+<div class="card"><h2>Commits by author</h2><p>All refs in the graph; agent = Co-Authored-By agent trailer</p><div id="cwho"></div></div>
+<div class="card"><h2>When people commit</h2><p>Commits by the author's local hour</p><div id="c_hour"></div></div>
 <div class="card"><h2>Ticket kinds</h2><p>Open and total, from the graph's kind classification</p><div id="kinds"></div></div>
 <div class="card"><h2>In flight</h2><p>Open PRs, newest first</p><div id="open"></div></div>
 </div></main>
@@ -71,7 +73,7 @@ const tc=tix.filter(t=>inR(t.created)),td=tix.filter(t=>t.completed&&inR(t.compl
 const lead=merged.filter(p=>p.created).map(p=>(new Date(p.merged)-new Date(p.created))/36e5);
 const adds=merged.reduce((a,p)=>a+(p.adds||0),0),dels=merged.reduce((a,p)=>a+(p.dels||0),0);
 const cm=D.commits.filter(c=>!cut||new Date(c.ts*1000)>=cut);
-$("tiles").innerHTML=[[merged.length,"Merged PRs"],[open.length,"Open PRs"],[fmt(adds),"Lines added (merged PRs)"],[fmt(dels),"Lines deleted"],[tc.length,"Tickets opened"],[td.length,"Tickets closed"],[openT.length,"Open tickets (all time)"],[lead.length?median(lead).toFixed(1)+" h":"-","Median PR lead time"],[cm.length,"Commits in graph"]].map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+$("tiles").innerHTML=[[merged.length,"Merged PRs"],[open.length,"Open PRs"],[fmt(adds),"Lines added (merged PRs)"],[fmt(dels),"Lines deleted"],[tc.length,"Tickets opened"],[td.length,"Tickets closed"],[openT.length,"Open tickets (all time)"],[lead.length?median(lead).toFixed(1)+" h":"-","Median PR lead time"],[cm.length,"Commits in graph"],[cm.filter(c=>c.onMain===false).length,"Off-main commits"],[cm.filter(c=>c.agent).length,"Agent commits"]].map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
 const W=weeks([...merged.map(p=>p.merged),...tc.map(t=>t.created),...td.map(t=>t.completed)]);
 const by=(rows,f,key)=>{const m={};rows.forEach(r=>{const k=wk(f(r));(m[k]=m[k]||[]).push(r)});return W.map(w=>m[w]||[])};
 const pw=by(merged,p=>p.merged);
@@ -82,6 +84,11 @@ bars("c_lead",W,[{name:"median hours",color:COLORS[4],stack:1,vals:pw.map(a=>med
 // arch
 const tot={},cnt={};cm.forEach(c=>Object.entries(c.areas).forEach(([a,l])=>{tot[a]=(tot[a]||0)+l;cnt[a]=(cnt[a]||0)+1}));const mx=Math.max(1,...Object.values(tot));
 $("arch").innerHTML=D.layout.length&&D.edges.length?archSVG(D.layout,tot,cnt,mx,D.edges):"<p>No layout in the config.</p>";if(D.layout.length&&D.edges.length)archHover();
+// commits by author
+const CA={};cm.forEach(c=>{const k=c.who||"unknown",o=CA[k]=CA[k]||{n:0,ag:0,off:0,l:0};o.n++;if(c.agent)o.ag++;if(c.onMain===false)o.off++;o.l+=Object.values(c.areas).reduce((a,b)=>a+b,0)});
+$("cwho").innerHTML=D.commitAuthors?"<table><tr><th></th><th>commits</th><th>agent</th><th>off-main</th><th>.rs lines</th></tr>"+Object.entries(CA).sort((a,b)=>b[1].n-a[1].n).slice(0,12).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${o.n?Math.round(100*o.ag/o.n):0}%</td><td>${o.off}</td><td>${fmt(o.l)}</td></tr>`).join("")+"</table>":"<p>Commit authors are not in the graph yet.</p>";
+const hr=Array(24).fill(0);cm.forEach(c=>{const m=/T(\d\d):/.exec(c.adate||"");if(m)hr[+m[1]]++});
+bars("c_hour",hr.map((_,i)=>"00-"+String(i).padStart(2,"0")),[{name:"commits",color:COLORS[2],stack:1,vals:hr}]);
 // people
 const P={};merged.forEach(p=>{const k=p.name||p.login||"unknown",o=P[k]=P[k]||{n:0,a:0,d:0,t:0};o.n++;o.a+=p.adds||0;o.d+=p.dels||0});openT.forEach(t=>{if(t.assignee){const o=P[t.assignee]=P[t.assignee]||{n:0,a:0,d:0,t:0};o.t++}});
 $("who").innerHTML="<table><tr><th></th><th>PRs</th><th>+lines</th><th>-lines</th><th>open tix</th></tr>"+Object.entries(P).sort((a,b)=>b[1].n-a[1].n).slice(0,14).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${fmt(o.a)}</td><td>${fmt(o.d)}</td><td>${o.t}</td></tr>`).join("")+"</table>";
@@ -89,6 +96,6 @@ const K={};tix.forEach(t=>{const o=K[t.kind||"other"]=K[t.kind||"other"]||[0,0];
 hb("kinds",Object.entries(K).sort((a,b)=>b[1][1]-a[1][1]).map(([k,[o,t]])=>[k,t,`${o} open / ${t}`]));
 $("open").innerHTML=open.sort((a,b)=>b.n-a.n).slice(0,12).map(p=>`<div class="hb" style="grid-template-columns:60px 1fr 90px"><span>#${p.n}</span><span title="${esc(p.title)}" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${p.draft?"[draft] ":""}${esc(p.title)}</span><span>${esc(p.review||"")}</span></div>`).join("")||"<p>none</p>"}
 function status(){if(!D)return;const b=D.meta.tickets&&D.meta.tickets.built,age=b?(Date.now()-new Date(b))/6e4:null;$("dot").className="dot"+(age>45?" stale":"");$("livet").textContent=b?`live · graph built ${age<1?"just now":Math.round(age)+" min ago"} · checked ${new Date().toLocaleTimeString()}`:"live"}
-async function load(){try{const r=await fetch("/api/data?etag="+ETAG),j=await r.json();if(j.error)throw new Error(j.error);if(!j.unchanged){D=j;ETAG=j.etag;$("h1").textContent=(j.title||"Repo")+" Wrapped";document.title=(j.title||"Repo")+" Wrapped (live graph)";if(!j.commitAuthors)$("archp").textContent+=" Commit authors are not in the graph yet, so there is no per-person commit view.";render()}status()}catch(e){$("dot").className="dot err";$("livet").textContent="graph server unreachable: "+e.message}}
+async function load(){try{const r=await fetch("/api/data?etag="+ETAG),j=await r.json();if(j.error)throw new Error(j.error);if(!j.unchanged){D=j;ETAG=j.etag;$("h1").textContent=(j.title||"Repo")+" Wrapped";document.title=(j.title||"Repo")+" Wrapped (live graph)";$("archp").textContent=j.commitAuthors?"Architecture overlay from the commit history in the graph (Rust files only): box colour = share of changed lines in that component; arrows point to what a component builds on.":$("archp").textContent;render()}status()}catch(e){$("dot").className="dot err";$("livet").textContent="graph server unreachable: "+e.message}}
 $("rsel").onchange=render;load();setInterval(load,30000);
 </script></body></html>

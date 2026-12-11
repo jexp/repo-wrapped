@@ -37,14 +37,13 @@ def build(clone):
         meta[m["k"]] = {k: v for k, v in m.items() if k != "k" and v}
     prs = q(clone, "MATCH (p:PR) OPTIONAL MATCH (p)-[:AUTHORED_BY]->(a:Person) RETURN p.number AS n, p.title AS title, p.state AS state, p.isDraft AS draft, p.createdAt AS created, p.mergedAt AS merged, p.additions AS adds, p.deletions AS dels, p.changedFiles AS files, p.reviewDecision AS review, a.login AS login, a.name AS name")
     tickets = q(clone, "MATCH (t:Ticket) OPTIONAL MATCH (t)-[:ASSIGNED_TO]->(a:Person) RETURN t.identifier AS id, t.title AS title, t.state AS state, t.kind AS kind, t.area AS area, t.theme AS theme, t.createdAt AS created, t.completedAt AS completed, a.name AS assignee")
-    base = "MATCH (c:Commit)-[r:TOUCHES]->(f:File) RETURN c.sha AS sha, c.ts AS ts, f.path AS path, r.added AS a, r.removed AS d"
-    rich = base.replace("c.ts AS ts,", "c.ts AS ts, c.authorName AS who, c.authorDate AS adate, c.isAgent AS agent, c.onMain AS onMain,")
-    try: touches = q(clone, rich); authors = True
-    except RuntimeError: touches = q(clone, base); authors = False
-    commits = {}
-    for t in touches:
-        c = commits.setdefault(t["sha"], {"sha": t["sha"][:10], "ts": t["ts"], "who": t.get("who"), "adate": t.get("adate"), "agent": t.get("agent"), "areas": collections.Counter()})
-        c["areas"][area_of(t["path"])] += (t["a"] or 0) + (t["d"] or 0)
+    authors = True
+    try: cm = q(clone, "MATCH (c:Commit) RETURN c.sha AS sha, c.ts AS ts, c.authorName AS who, toString(c.authorDate) AS adate, c.isAgent AS agent, c.onMain AS onMain, c.fileCount AS files")
+    except RuntimeError: cm = q(clone, "MATCH (c:Commit) RETURN c.sha AS sha, c.ts AS ts"); authors = False
+    commits = {c["sha"]: {"sha": c["sha"][:10], "ts": c["ts"], "who": c.get("who"), "adate": c.get("adate"), "agent": c.get("agent"), "onMain": c.get("onMain"), "files": c.get("files"), "areas": collections.Counter()} for c in cm}
+    for t in q(clone, "MATCH (c:Commit)-[r:TOUCHES]->(f:File) RETURN c.sha AS sha, f.path AS path, r.added AS a, r.removed AS d"):
+        c = commits.get(t["sha"])
+        if c: c["areas"][area_of(t["path"])] += (t["a"] or 0) + (t["d"] or 0)
     for c in commits.values(): c["areas"] = dict(c["areas"])
     authors = authors and any(c["who"] for c in commits.values())
     seen = {a for c in commits.values() for a in c["areas"]}
