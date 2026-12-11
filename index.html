@@ -66,6 +66,7 @@ input[type=file]{color:var(--mute)}#outs a{padding:3px 10px;border-radius:999px;
 <div class="sl"><span>Complexity drag (0 = none)</span><input id="rc" type="range" min="0" max="100" value="50"><b id="vc">0.5</b></div>
 <div id="days"></div></div>
 </div></main>
+<script src="arch.js"></script>
 <script>
 const COLORS=["#7c5cff","#22d3a6","#ffb454","#ff6b8b","#4cc3ff","#b0e05a"];
 let AREAS=[],EDGES=[];
@@ -77,31 +78,6 @@ const h=out.shift();return out.filter(r=>r.length>1).map(r=>{const o={};h.forEac
 function tzMin(s){const m=/([+-])(\d\d):?(\d\d)/.exec(s||"+00:00");return m?(m[1]=="-"?-1:1)*(+m[2]*60+ +m[3]):0}
 function local(r,field){const s=r[field||"start_at"];if(!s)return null;const d=new Date(s);if(isNaN(d))return null;return new Date(d.getTime()+tzMin(r.tz)*60000)}
 const month=d=>d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0");
-function archSVG(groups,tot,cnt,mx,edges){const W=168,H=58,GX=16,GY=46,P=10,LG=96,MAXC=5,pos={},side=groups.filter(g=>g[1]=="sdlc"),main=groups.filter(g=>g[1]!="sdlc");
-const wrap=t=>{const w=t.split(" "),o=[""];w.forEach(x=>{if((o[o.length-1]+" "+x).trim().length>24&&o[o.length-1])o.push(x);else o[o.length-1]=(o[o.length-1]+" "+x).trim()});return o.slice(0,2)};
-// rows: one per group, long groups split into balanced sub-rows of at most MAXC boxes
-const R=[];main.forEach(([t,g,items],gi)=>{const k=Math.ceil(items.length/MAXC),sz=Math.ceil(items.length/k);for(let j=0;j<k;j++)R.push({t:j?"":t,gi,items:items.slice(j*sz,(j+1)*sz).map(([id,l])=>({id,l}))})});
-const cols=Math.max(...R.map(r=>r.items.length)),MW=cols*(W+GX)-GX,SX=LG+MW+44,TW=SX+(side.length?W+P:0);
-// order boxes in a row by the average position of the boxes they depend on from above (fewer crossings)
-const fr={};R.forEach((r,ri)=>{r.items.forEach((n,i)=>{const ps=edges.filter(([a,b])=>b==n.id&&fr[a]!=null).map(([a])=>fr[a]);n.k=ps.length?ps.reduce((s,x)=>s+x,0)/ps.length:(i+.5)/r.items.length});r.items.sort((a,b)=>a.k-b.k);r.items.forEach((n,i)=>{fr[n.id]=(i+.5)/r.items.length*(r.items.length*(W+GX))/(MW+GX)+(MW-r.items.length*(W+GX)+GX)/2/(MW+GX)})});
-R.forEach((r,ri)=>{r.y=P+ri*(H+GY);const rw=r.items.length*(W+GX)-GX,x0=LG+(MW-rw)/2;r.items.forEach((n,i)=>{n.x=x0+i*(W+GX);n.y=r.y;n.i=i;n.row=ri;pos[n.id]=n})});
-const MH=P*2+R.length*(H+GY)-GY;let sy=P+18;const srows=[];side.forEach(([t,g,items])=>items.forEach(([id,l])=>{const n={id,l,x:SX,y:sy,i:0,row:-1};pos[id]=n;srows.push(n);sy+=H+14}));const TH=Math.max(MH,sy);
-let bands="",e="",nodes="";
-main.forEach((g,gi)=>{const rs=R.filter(r=>r.gi==gi),y0=rs[0].y-GY/2+3,y1=rs[rs.length-1].y+H+GY/2-3;bands+=`<rect x="0" y="${y0}" width="${LG+MW+P}" height="${y1-y0}" rx="12" style="fill:var(--grid)" fill-opacity="${gi%2?.16:.3}"/><text x="12" y="${(y0+y1)/2+4}" font-size="11" font-weight="700" letter-spacing=".04em" style="fill:var(--mute)">${g[0].toUpperCase()}</text>`});
-if(srows.length)bands+=`<rect x="${SX-10}" y="${P-4}" width="${W+20}" height="${TH-P*2+8}" rx="12" style="fill:var(--grid)" fill-opacity=".16" stroke="var(--grid)" stroke-dasharray="4 4"/><text x="${SX}" y="${P+10}" font-size="11" font-weight="700" letter-spacing=".04em" style="fill:var(--mute)">${(side[0][0]).toUpperCase()}</text>`;
-// ports: each arrow gets its own anchor on a box edge, ordered by where the other end sits, so arrows fan out instead of piling up
-const ed=edges.filter(([a,b])=>pos[a]&&pos[b]&&pos[a].row>=0&&pos[b].row>=0&&a!=b),P_={};
-const reg=(n,side,other,k)=>{(P_[n.id+side]=P_[n.id+side]||[]).push({other,k})};
-ed.forEach(([a,b],k)=>{const s=pos[a],t=pos[b];if(s.row==t.row){if(Math.abs(s.i-t.i)!=1){reg(s,"t",t,k+"s");reg(t,"t",s,k+"t")}}else if(t.row>s.row){reg(s,"b",t,k+"s");reg(t,"t",s,k+"t")}else{reg(s,"t",t,k+"s");reg(t,"b",s,k+"t")}});
-const px={};Object.entries(P_).forEach(([key,l])=>{const n=pos[key.slice(0,-1)];l.sort((p,q)=>p.other.x-q.other.x);l.forEach((p,j)=>px[p.k]=n.x+W*(j+1)/(l.length+1))});
-ed.forEach(([a,b],k)=>{const s=pos[a],t=pos[b];let d;
-if(s.row==t.row){if(Math.abs(s.i-t.i)==1){const l=s.i<t.i,yy=s.y+H/2;d=`M${l?s.x+W:s.x},${yy}L${l?t.x:t.x+W},${yy}`}else{const x1=px[k+"s"],x2=px[k+"t"],top=s.y-12-9*Math.abs(s.i-t.i);d=`M${x1},${s.y}C${x1},${top} ${x2},${top} ${x2},${t.y}`}}
-else{const down=t.row>s.row,x1=px[k+"s"],x2=px[k+"t"],y1=down?s.y+H:s.y,y2=down?t.y:t.y+H,dy=Math.max(22,Math.abs(y2-y1)*.45)*(down?1:-1);d=`M${x1},${y1}C${x1},${y1+dy} ${x2},${y2-dy} ${x2},${y2}`}
-e+=`<path class="ed" data-a="${a}" data-b="${b}" d="${d}" fill="none" stroke="var(--mute)" stroke-opacity=".5" stroke-width="1.4" marker-end="url(#ah)"/>`});
-const box=n=>{const v=tot[n.id]||0,a=Math.sqrt(v/mx),L=wrap(n.l),light=a<.3;return `<g class="nd" data-id="${n.id}"><title>${n.id}: ${fmt(v)} lines, ${cnt[n.id]||0} commits</title><rect x="${n.x}" y="${n.y}" width="${W}" height="${H}" rx="10" style="fill:color-mix(in srgb,var(--a) ${Math.round(8+92*a)}%,var(--card))" stroke="var(--grid)"/>`+L.map((t,i)=>`<text x="${n.x+W/2}" y="${n.y+(L.length>1?19:25)+i*14}" text-anchor="middle" font-size="12.5" font-weight="650" style="fill:${light?"var(--ink)":"#fff"}">${t}</text>`).join("")+`<text x="${n.x+W/2}" y="${n.y+H-9}" text-anchor="middle" font-size="10.5" style="fill:${light?"var(--mute)":"#ffffffcc"}">${fmt(v)} lines · ${cnt[n.id]||0} commits</text></g>`};
-R.forEach(r=>r.items.forEach(n=>nodes+=box(n)));srows.forEach(n=>nodes+=box(n));
-return `<svg viewBox="0 0 ${TW} ${TH}" style="width:100%;height:auto"><defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L8,4L0,8z" style="fill:var(--mute)" fill-opacity=".9"/></marker></defs>${bands}${e}${nodes}</svg>`}
-function archHover(){const ar=$("arch"),nd=[...ar.querySelectorAll(".nd")],eg=[...ar.querySelectorAll(".ed")];nd.forEach(g=>{g.onmouseenter=()=>{const id=g.dataset.id,rel=new Set([id]);ar.classList.add("hl");eg.forEach(p=>{const on=p.dataset.a==id||p.dataset.b==id;p.classList.toggle("on",on);if(on){rel.add(p.dataset.a);rel.add(p.dataset.b)}});nd.forEach(n=>n.classList.toggle("on",rel.has(n.dataset.id)))};g.onmouseleave=()=>{ar.classList.remove("hl");eg.forEach(p=>p.classList.remove("on"));nd.forEach(n=>n.classList.remove("on"))}})}
 function svgWrap(w,h,inner){return `<svg viewBox="0 0 ${w} ${h}">${inner}</svg>`}
 const rowDate=r=>{const v=r.start_at||r.created_at,d=v?new Date(v):null;return d&&!isNaN(d)?d:null};
 function allSel(){let a=[];for(const p of state.sel)a=a.concat(state.rows[p]||[]);return a}

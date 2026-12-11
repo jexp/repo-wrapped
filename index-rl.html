@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repo Wrapped (live graph)</title>
+<style>
+:root{--bg:#0f1220;--card:#181c30;--ink:#eef0ff;--mute:#9aa0c4;--a:#7c5cff;--b:#22d3a6;--c:#ffb454;--d:#ff6b8b;--e:#4cc3ff;--grid:#2a2f4d}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5fb;--card:#fff;--ink:#14172b;--mute:#5c6287;--grid:#dde0f0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+.hd{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start}header{padding:28px 16px 8px;max-width:1200px;margin:auto}.rt{display:flex;flex-direction:column;gap:8px;align-items:flex-end}.range{width:100%;min-width:260px;font-size:13px;color:var(--mute);text-align:right}.range select{background:var(--card);color:var(--ink);border:1px solid var(--grid);border-radius:8px;padding:3px 6px}.range .s{font-size:12px}.badge{background:var(--card);border-radius:14px;padding:12px 16px;text-align:right;min-width:260px;border:1px solid var(--grid)}.badge .r{font-size:20px;font-weight:700;letter-spacing:-.01em}.badge .s{color:var(--mute);font-size:12px;margin-top:2px}.badge .n{font-size:13px;margin-top:6px}@media(max-width:600px){.badge{text-align:left;width:100%}}
+h1{font-size:44px;margin:0;background:linear-gradient(90deg,var(--a),var(--b),var(--c));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mute)}main{max-width:1200px;margin:auto;padding:0 16px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.chip{padding:6px 12px;border-radius:99px;border:1px solid var(--grid);background:var(--card);cursor:pointer;user-select:none}
+.chip.on{background:var(--a);color:#fff;border-color:var(--a)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.card{background:var(--card);border-radius:14px;padding:16px;overflow:hidden}.card.wide{grid-column:1/-1}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.tile{border:1px solid var(--grid);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}.tile a{color:var(--e);font-weight:600;font-size:13px}.tile .t{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.tile .m{display:flex;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--mute)}.tile .m b{color:var(--ink)}.pill{border-radius:99px;padding:1px 7px;background:var(--a);color:#fff;font-weight:600}
+.card h2{margin:0 0 2px;font-size:16px}.card p{margin:0 0 10px;color:var(--mute);font-size:13px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+.stat{background:var(--card);border-radius:14px;padding:14px}.stat b{display:block;font-size:30px;line-height:1.1}.stat span{color:var(--mute);font-size:12px}
+svg{width:100%;height:auto;display:block}text{fill:var(--mute);font-size:11px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:4px 8px;text-align:right;border-bottom:1px solid var(--grid)}th:first-child,td:first-child{text-align:left}
+.sl{display:grid;grid-template-columns:200px 1fr 70px;gap:8px;align-items:center;font-size:13px}
+.arch{display:grid;gap:8px}.grp{border:1px dashed var(--grid);border-radius:10px;padding:8px}.grp>b{font-size:12px;color:var(--mute)}
+.boxes{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.box{border-radius:8px;padding:6px 8px;font-size:12px;min-width:110px;flex:1;color:#fff;text-shadow:0 1px 2px #0008}
+.box small{display:block;opacity:.9}.nd{transition:opacity .15s}.ed{transition:stroke-opacity .15s}.hl .ed{stroke-opacity:.07}.hl .ed.on{stroke-opacity:1;stroke:var(--a);stroke-width:2.2}.hl .nd{opacity:.3}.hl .nd.on{opacity:1}
+input[type=file]{color:var(--mute)}#outs a{padding:3px 10px;border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13px;border:1px solid var(--grid)}#outs a.cur{background:var(--a);color:#fff;border-color:var(--a)}
+</style>
+<style>.live{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}.dot{width:9px;height:9px;border-radius:50%;background:var(--b)}.dot.stale{background:var(--c)}.dot.err{background:var(--d)}
+.exp{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;border:1px solid var(--c);color:var(--c);font-size:12px;vertical-align:middle}
+.hb{display:grid;grid-template-columns:130px 1fr 130px;gap:8px;align-items:center;font-size:13px;margin:3px 0}.hb i{display:block;height:12px;border-radius:6px;background:var(--a)}.hb span:last-child{text-align:right;color:var(--mute)}
+a{color:var(--e)}</style></head><body>
+<header><div class="hd"><div><h1 id="h1">Repo Wrapped</h1><div class="sub">Experimental: fed live from the SDLC graph (<code>.rl</code>), relate repo only <span class="exp">experimental</span></div></div>
+<div class="rt"><div class="live"><span class="dot" id="dot"></span><span id="livet">connecting</span></div>
+<div class="range"><label>Range <select id="rsel"><option value="all">all time</option><option value="7">last week</option><option value="30">last month</option><option value="91">last quarter</option><option value="365">last year</option></select></label></div></div></div></header>
+<main>
+<div class="big" id="tiles"></div>
+<div class="grid">
+<div class="card"><h2>PRs merged per week</h2><p>Count of merged PRs</p><div id="c_prs"></div></div>
+<div class="card"><h2>Lines per week</h2><p>Additions and deletions of merged PRs</p><div id="c_lines"></div></div>
+<div class="card"><h2>Tickets opened vs closed</h2><p>Linear issues per week</p><div id="c_tix"></div></div>
+<div class="card"><h2>PR lead time</h2><p>Median hours from open to merge, per week</p><div id="c_lead"></div></div>
+</div>
+<div class="card wide" style="margin-top:16px"><h2>Where the work landed</h2><p id="archp">Architecture overlay from the commit history in the graph: box colour = share of changed lines in that component; arrows point to what a component builds on.</p><div id="arch"></div></div>
+<div class="grid" style="margin-top:16px">
+<div class="card"><h2>People</h2><p>Merged PRs and lines by author (open tickets assigned)</p><div id="who"></div></div>
+<div class="card"><h2>Ticket kinds</h2><p>Open and total, from the graph's kind classification</p><div id="kinds"></div></div>
+<div class="card"><h2>In flight</h2><p>Open PRs, newest first</p><div id="open"></div></div>
+</div></main>
+<script src="arch.js"></script>
+<script>
+const COLORS=["#7c5cff","#22d3a6","#ffb454","#ff6b8b","#4cc3ff","#b0e05a"];
+const $=id=>document.getElementById(id);
+const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+"k":String(Math.round(n));
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const median=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
+let D=null,ETAG="0";
+const wk=d=>{const x=new Date(d);x.setUTCHours(0,0,0,0);x.setUTCDate(x.getUTCDate()-((x.getUTCDay()+6)%7));return x.toISOString().slice(0,10)};
+function bars(el,labels,series,fmtv=fmt){const W=560,H=190,L=36,B=22,T=8,n=labels.length;if(!n){$(el).innerHTML='<p>no data in range</p>';return}
+const stack=series.some(s=>s.stack),tot=labels.map((_,i)=>series.reduce((a,s)=>a+(s.stack?s.vals[i]:0),0)),mx=Math.max(1,...stack?tot:[0],...series.filter(s=>!s.stack).flatMap(s=>s.vals)),bw=(W-L)/n;let o="";
+for(let k=0;k<=3;k++){const y=T+(H-T-B)*(1-k/3);o+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" style="stroke:var(--grid)"/><text x="${L-4}" y="${y+4}" text-anchor="end">${fmtv(mx*k/3)}</text>`}
+const ys=v=>(H-T-B)*v/mx;
+labels.forEach((lb,i)=>{let acc=0;series.forEach((s,j)=>{const v=s.vals[i];if(s.stack){o+=`<rect x="${L+i*bw+1}" y="${H-B-ys(acc+v)}" width="${Math.max(1,bw-2)}" height="${ys(v)}" fill="${s.color}"><title>${lb} ${s.name}: ${fmtv(v)}</title></rect>`;acc+=v}});
+if(i%Math.ceil(n/8)==0)o+=`<text x="${L+i*bw+bw/2}" y="${H-6}" text-anchor="middle">${lb.slice(5)}</text>`});
+series.filter(s=>!s.stack).forEach(s=>{o+=`<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${s.vals.map((v,i)=>`${L+i*bw+bw/2},${H-B-ys(v)}`).join(" ")}"/>`});
+$(el).innerHTML=`<svg viewBox="0 0 ${W} ${H}">${o}</svg><div class="legend">${series.map(s=>`<span><i style="background:${s.color}"></i>${s.name}</span>`).join("")}</div>`}
+function hb(el,rows){const m=Math.max(1,...rows.map(r=>r[1]));$(el).innerHTML=rows.map(([l,v,s])=>`<div class="hb"><span>${esc(l)}</span><i style="width:${Math.max(2,100*v/m)}%"></i><span>${s??fmt(v)}</span></div>`).join("")||"<p>no data</p>"}
+function weeks(dates){if(!dates.length)return[];const a=dates.reduce((x,y)=>x<y?x:y),b=wk(new Date()),o=[];for(let d=new Date(wk(a)+"T00:00:00Z");d.toISOString().slice(0,10)<=b;d.setUTCDate(d.getUTCDate()+7))o.push(d.toISOString().slice(0,10));return o}
+function render(){if(!D)return;const days=+$("rsel").value,cut=days?new Date(Date.now()-days*864e5):null,inR=s=>s&&(!cut||new Date(s)>=cut);
+const prs=D.prs,merged=prs.filter(p=>p.state=="MERGED"&&inR(p.merged)),open=prs.filter(p=>p.state=="OPEN"),tix=D.tickets;
+const tc=tix.filter(t=>inR(t.created)),td=tix.filter(t=>t.completed&&inR(t.completed)),openT=tix.filter(t=>!t.completed&&!/Done|Cancel|Dupl/i.test(t.state));
+const lead=merged.filter(p=>p.created).map(p=>(new Date(p.merged)-new Date(p.created))/36e5);
+const adds=merged.reduce((a,p)=>a+(p.adds||0),0),dels=merged.reduce((a,p)=>a+(p.dels||0),0);
+const cm=D.commits.filter(c=>!cut||new Date(c.ts*1000)>=cut);
+$("tiles").innerHTML=[[merged.length,"Merged PRs"],[open.length,"Open PRs"],[fmt(adds),"Lines added (merged PRs)"],[fmt(dels),"Lines deleted"],[tc.length,"Tickets opened"],[td.length,"Tickets closed"],[openT.length,"Open tickets (all time)"],[lead.length?median(lead).toFixed(1)+" h":"-","Median PR lead time"],[cm.length,"Commits in graph"]].map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+const W=weeks([...merged.map(p=>p.merged),...tc.map(t=>t.created),...td.map(t=>t.completed)]);
+const by=(rows,f,key)=>{const m={};rows.forEach(r=>{const k=wk(f(r));(m[k]=m[k]||[]).push(r)});return W.map(w=>m[w]||[])};
+const pw=by(merged,p=>p.merged);
+bars("c_prs",W,[{name:"merged",color:COLORS[0],stack:1,vals:pw.map(a=>a.length)}]);
+bars("c_lines",W,[{name:"added",color:COLORS[1],stack:1,vals:pw.map(a=>a.reduce((s,p)=>s+(p.adds||0),0))},{name:"deleted",color:COLORS[3],stack:1,vals:pw.map(a=>a.reduce((s,p)=>s+(p.dels||0),0))}]);
+bars("c_tix",W,[{name:"opened",color:COLORS[0],stack:1,vals:by(tc,t=>t.created).map(a=>a.length)},{name:"closed",color:COLORS[1],stack:1,vals:by(td,t=>t.completed).map(a=>a.length)}]);
+bars("c_lead",W,[{name:"median hours",color:COLORS[4],stack:1,vals:pw.map(a=>median(a.filter(p=>p.created).map(p=>(new Date(p.merged)-new Date(p.created))/36e5)))}],v=>v.toFixed(0));
+// arch
+const tot={},cnt={};cm.forEach(c=>Object.entries(c.areas).forEach(([a,l])=>{tot[a]=(tot[a]||0)+l;cnt[a]=(cnt[a]||0)+1}));const mx=Math.max(1,...Object.values(tot));
+$("arch").innerHTML=D.layout.length&&D.edges.length?archSVG(D.layout,tot,cnt,mx,D.edges):"<p>No layout in the config.</p>";if(D.layout.length&&D.edges.length)archHover();
+// people
+const P={};merged.forEach(p=>{const k=p.name||p.login||"unknown",o=P[k]=P[k]||{n:0,a:0,d:0,t:0};o.n++;o.a+=p.adds||0;o.d+=p.dels||0});openT.forEach(t=>{if(t.assignee){const o=P[t.assignee]=P[t.assignee]||{n:0,a:0,d:0,t:0};o.t++}});
+$("who").innerHTML="<table><tr><th></th><th>PRs</th><th>+lines</th><th>-lines</th><th>open tix</th></tr>"+Object.entries(P).sort((a,b)=>b[1].n-a[1].n).slice(0,14).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${fmt(o.a)}</td><td>${fmt(o.d)}</td><td>${o.t}</td></tr>`).join("")+"</table>";
+const K={};tix.forEach(t=>{const o=K[t.kind||"other"]=K[t.kind||"other"]||[0,0];o[1]++;if(!t.completed&&!/Done|Cancel|Dupl/i.test(t.state))o[0]++});
+hb("kinds",Object.entries(K).sort((a,b)=>b[1][1]-a[1][1]).map(([k,[o,t]])=>[k,t,`${o} open / ${t}`]));
+$("open").innerHTML=open.sort((a,b)=>b.n-a.n).slice(0,12).map(p=>`<div class="hb" style="grid-template-columns:60px 1fr 90px"><span>#${p.n}</span><span title="${esc(p.title)}" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${p.draft?"[draft] ":""}${esc(p.title)}</span><span>${esc(p.review||"")}</span></div>`).join("")||"<p>none</p>"}
+function status(){if(!D)return;const b=D.meta.tickets&&D.meta.tickets.built,age=b?(Date.now()-new Date(b))/6e4:null;$("dot").className="dot"+(age>45?" stale":"");$("livet").textContent=b?`live · graph built ${age<1?"just now":Math.round(age)+" min ago"} · checked ${new Date().toLocaleTimeString()}`:"live"}
+async function load(){try{const r=await fetch("/api/data?etag="+ETAG),j=await r.json();if(j.error)throw new Error(j.error);if(!j.unchanged){D=j;ETAG=j.etag;$("h1").textContent=(j.title||"Repo")+" Wrapped";document.title=(j.title||"Repo")+" Wrapped (live graph)";if(!j.commitAuthors)$("archp").textContent+=" Commit authors are not in the graph yet, so there is no per-person commit view.";render()}status()}catch(e){$("dot").className="dot err";$("livet").textContent="graph server unreachable: "+e.message}}
+$("rsel").onchange=render;load();setInterval(load,30000);
+</script></body></html>

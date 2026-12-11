@@ -37,3 +37,7 @@ An area profile (Python file) may define `EDGES = [(from_area_id, to_area_id), .
 ## Repos from sessions
 
 `"repos_from_sessions": true` makes `update.py` read the cwd of every matching Claude Code session (`sessions_match`), resolve it to its GitHub origin and clone, and add repos that are not configured yet (`scripts/discover_repos.py`, also runnable with `--only discover`). An area profile may define `GROUPS` (group id -> title) and order groups top to bottom as layers; a group named `sdlc` is drawn as a side column.
+
+## Experimental: live graph view (`index-rl.html`)
+
+`scripts/serve_rl.py --config ../private/relate.json [--rl ~/d/llm/tickets/tickets.rl]` serves `index-rl.html` at `http://127.0.0.1:8766/index-rl.html`, fed live from a Relate `.rl` graph of Linear tickets, GitHub PRs and commit history (no CSVs). The graph is cloned to a private temp dir (never into the checkout), re-read whenever the file changes, and the page polls every 30 s. It shows what the graph holds (PRs, lines, tickets, architecture overlay from commit touches) for the one repo in the graph; CI runs and agent sessions are not in it. The graph is internal data: nothing from it is written into the repo.
