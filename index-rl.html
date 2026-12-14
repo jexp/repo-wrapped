@@ -42,7 +42,7 @@ a{color:var(--e)}</style></head><body>
 <div class="card"><h2>Tickets opened vs closed</h2><p>Linear issues per week</p><div id="c_tix"></div></div>
 <div class="card"><h2>PR lead time</h2><p>Median hours from open to merge, per week</p><div id="c_lead"></div></div>
 </div>
-<div class="card wide" style="margin-top:16px"><h2>Where the work landed</h2><p id="archp">Architecture overlay from the commit history in the graph: box colour = share of changed lines in that component; arrows point to what a component builds on.</p><div id="arch"></div></div>
+<div class="card wide" style="margin-top:16px"><h2>Where the work landed</h2><p id="archp">Architecture overlay from the commit history in the graph: box colour = share of changed lines in that component; arrows point to what a component builds on.</p><div id="arch"></div><p id="archtot" style="margin:8px 0 0;color:var(--mute);font-size:13px"></p></div>
 <div class="card wide" style="margin-top:16px"><h2>Discussions during the project</h2><p>Design, architecture, research, UX and AX discussions from the agent sessions, kept in the graph. Size = number of discussions in range; colour = area (the part before the dash in the topic id; words are coloured by their first letter group). Click a term to read them.
 <span style="float:right"><label><input type="radio" name="cm" value="topics" checked> topics</label> <label><input type="radio" name="cm" value="words"> words</label></span></p><div id="cloud"></div><div id="dlist"></div></div>
 <div class="grid" style="margin-top:16px">
@@ -87,7 +87,7 @@ bars("c_tix",W,[{name:"opened",color:COLORS[0],stack:1,vals:by(tc,t=>t.created).
 bars("c_lead",W,[{name:"median hours",color:COLORS[4],stack:1,vals:pw.map(a=>median(a.filter(p=>p.created).map(p=>(new Date(p.merged)-new Date(p.created))/36e5)))}],v=>v.toFixed(0));
 // arch
 const tot={},cnt={};cm.forEach(c=>Object.entries(c.areas).forEach(([a,l])=>{tot[a]=(tot[a]||0)+l;cnt[a]=(cnt[a]||0)+1}));const mx=Math.max(1,...Object.values(tot));
-$("arch").innerHTML=D.layout.length&&D.edges.length?archSVG(D.layout,tot,cnt,mx,D.edges):"<p>No layout in the config.</p>";if(D.layout.length&&D.edges.length)archHover();
+$("arch").innerHTML=D.layout.length&&D.edges.length?archSVG(D.layout,tot,cnt,mx,D.edges,D.loc):"<p>No layout in the config.</p>";if(D.layout.length&&D.edges.length)archHover();$("archtot").innerHTML=archTotals(D.loc);
 // discussions word cloud
 {const ds=(D.discussions||[]).filter(d=>inR(d.date)),mode=document.querySelector('input[name=cm]:checked').value,cnt={},label={};
 const AREA=["database","agent","cli","docs","engine","query","storage","surface","ux","ax","research","design","perf","test"];

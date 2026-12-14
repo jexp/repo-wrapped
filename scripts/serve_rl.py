@@ -21,6 +21,11 @@ from areas import area_of, layout, EDGES
 TMP = tempfile.mkdtemp(prefix="wrapped-rl-"); LOCK = threading.Lock(); CACHE = {"sig": None, "checked": 0, "clone": None, "data": None, "n": 0}
 import atexit; atexit.register(lambda: shutil.rmtree(TMP, ignore_errors=True))
 
+from loc import compute_loc
+def _loc():
+    try: return compute_loc(CFG)
+    except Exception: return None
+
 def q(clone, cypher):
     r = subprocess.run(["relate", "query", cypher, "-d", clone, "--mode", "jsonl", "--max-rows", "0"], capture_output=True, text=True)
     if r.returncode: raise RuntimeError(r.stderr.strip()[:300])
@@ -56,7 +61,7 @@ def build(clone):
     except RuntimeError: discussions = []
     seen = {a for c in commits.values() for a in c["areas"]}
     return {"meta": meta, "prs": prs, "tickets": tickets, "commits": list(commits.values()), "discussions": discussions, "commitAuthors": authors,
-            "layout": layout(seen), "edges": EDGES, "title": CFG.get("title") or CFG.get("name") or "Relate", "generatedAt": time.time()}
+            "layout": layout(seen), "loc": _loc(), "edges": EDGES, "title": CFG.get("title") or CFG.get("name") or "Relate", "generatedAt": time.time()}
 
 def current():
     with LOCK:
