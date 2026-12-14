@@ -26,7 +26,9 @@ def tally(models):
     return t, cost, un
 def jl(p):
     return [json.loads(l) for l in open(R + p)] if os.path.exists(R + p) else []
-def P(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+_FR = re.compile(r"\.(\d{1,9})(?=[+-]\d\d:?\d\d$|$)")
+def _iso(s): return _FR.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), s.replace("Z", "+00:00"))   # py3.9 fromisoformat needs 3 or 6 fractional digits
+def P(s): return dt.datetime.fromisoformat(_iso(s)) if s else None
 def hours(a, b): return round((P(b) - P(a)).total_seconds() / 3600, 3) if a and b else ""
 
 def complexity(prod, test, nareas, ncrates, core, discuss, adr):

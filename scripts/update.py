@@ -11,6 +11,7 @@ Sources and how each stays additive (all upserts keyed by id, old rows are never
   prs       GitHub GraphQL, newest-updated first, stops at the stored watermark     -> raw/prs-<repo>.jsonl
   runs      GitHub Actions REST, newest first, stops when a page is fully known     -> raw/runs-<repo>.jsonl
   linear    Linear GraphQL via everything-cli, filtered by updatedAt watermark      -> raw/linear-issues.jsonl
+            (or, with config "rl", the Relate ticket graph when fresh; see rl_source.py)
   sessions  ~/.claude/projects transcripts (this machine only), merged by session   -> raw/sessions.jsonl
 Retries every network call (TLS timeouts happen). Repos, people and area profile come from --config (default configs/example-generic.json); output goes to out/<name>/{raw,data}.
 """
@@ -52,7 +53,9 @@ def retry(cmd, parse, tries=6):
         try: return parse(r.stdout)
         except Exception: log("  retry", a, (r.stderr or r.stdout)[:100].strip()); time.sleep(5 * (a + 1))
     raise SystemExit("giving up: " + " ".join(cmd[:4]))
-def ts(s): return dt.datetime.fromisoformat(s.replace("Z", "+00:00")) if s else None
+import re
+_FR = re.compile(r"\.(\d{1,9})(?=[+-]\d\d:?\d\d$|$)")
+def ts(s): return dt.datetime.fromisoformat(_FR.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), s.replace("Z", "+00:00"))) if s else None   # py3.9 needs 3 or 6 fractional digits
 
 # ---------- git ----------
 def do_git():
@@ -134,6 +137,16 @@ def do_linear(full):
         cur = d["pageInfo"]["endCursor"]
     save(path, have); log(f"linear: {got} fetched, {len(have)} total")
 
+def do_linear_rl(full):
+    """Linear tickets from the Relate graph when configured and fresh; the API path is the fallback. Upserts by identifier (rows of other prefixes stay)."""
+    import rl_source
+    try: rows, built = rl_source.fetch_tickets(CFG["rl"])
+    except (rl_source.Stale, RuntimeError, FileNotFoundError, OSError) as e:
+        log(f"linear: graph not used ({e}); falling back to the Linear API"); return do_linear(full)
+    path = f"{RAW}/linear-issues.jsonl"; have = load(path, lambda r: r["identifier"])
+    for r in rows: have[r["identifier"]] = r
+    save(path, have); log(f"linear: {len(rows)} tickets from the graph (built {built}), {len(have)} total")
+
 # ---------- sessions ----------
 def do_sessions():
     path = f"{RAW}/sessions.jsonl"; old = load(path, lambda r: r["session"])
@@ -145,6 +158,6 @@ if __name__ == "__main__":
     if "git" in steps: do_git()
     if "prs" in steps: do_prs(a.full)
     if "runs" in steps: do_runs(a.full)
-    if "linear" in steps and LINEAR_TEAM: do_linear(a.full)
+    if "linear" in steps and LINEAR_TEAM: (do_linear_rl if CFG.get("rl") else do_linear)(a.full)
     if "sessions" in steps: do_sessions()
     if "build" in steps: subprocess.run([sys.executable, "build_csv.py"], check=True)
