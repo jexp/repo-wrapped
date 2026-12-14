@@ -32,7 +32,7 @@ input[type=file]{color:var(--mute)}#outs a{padding:3px 10px;border-radius:999px;
 .hb i{display:block;height:12px;border-radius:6px;background:var(--a)}.hb span:last-child{text-align:right;color:var(--mute)}
 a{color:var(--e)}</style></head><body>
 <header><div class="hd"><div><h1 id="h1">Repo Wrapped</h1><div class="sub">Experimental: fed live from the SDLC graph (<code>.rl</code>), relate repo only <span class="exp">experimental</span></div></div>
-<div class="rt"><div class="live"><span class="dot" id="dot"></span><span id="livet">connecting</span></div>
+<div class="rt"><div class="live"><span class="dot" id="dot"></span><span id="livet">connecting</span></div><label style="font-size:12px;color:var(--mute)">open .rl in the page (WASM) <input type="file" id="rlfile" accept=".rl"></label>
 <div class="range"><label>Range <select id="rsel"><option value="all">all time</option><option value="7">last week</option><option value="30">last month</option><option value="91">last quarter</option><option value="365">last year</option></select></label></div></div></div></header>
 <main>
 <div class="big" id="tiles"></div>
@@ -53,6 +53,8 @@ a{color:var(--e)}</style></head><body>
 <div class="card"><h2>In flight</h2><p>Open PRs, newest first</p><div id="open"></div></div>
 </div></main>
 <script src="arch.js"></script>
+<script>(function(){const o=new URLSearchParams(location.search).get("out")||"relate";["out/"+o+"/data/bundle.js","out/"+o+"/data/areas.js"].forEach(u=>{const x=new XMLHttpRequest();x.open("GET",u,false);try{x.send();if(x.status==200||x.status==0&&x.responseText){const e=document.createElement("script");e.textContent=x.responseText;document.head.appendChild(e)}}catch(e){}})})()</script>
+<script src="rl-engine.js"></script>
 <script>
 const COLORS=["#7c5cff","#22d3a6","#ffb454","#ff6b8b","#4cc3ff","#b0e05a"];
 const $=id=>document.getElementById(id);
@@ -108,7 +110,14 @@ $("who").innerHTML="<table><tr><th></th><th>PRs</th><th>+lines</th><th>-lines</t
 const K={};tix.forEach(t=>{const o=K[t.kind||"other"]=K[t.kind||"other"]||[0,0];o[1]++;if(!t.completed&&!/Done|Cancel|Dupl/i.test(t.state))o[0]++});
 hb("kinds",Object.entries(K).sort((a,b)=>b[1][1]-a[1][1]).map(([k,[o,t]])=>[k,t,`${o} open / ${t}`]));
 $("open").innerHTML=open.sort((a,b)=>b.n-a.n).slice(0,12).map(p=>`<div class="hb" style="grid-template-columns:60px 1fr 90px"><span>#${p.n}</span><span title="${esc(p.title)}" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${p.draft?"[draft] ":""}${esc(p.title)}</span><span>${esc(p.review||"")}</span></div>`).join("")||"<p>none</p>"}
-function status(){if(!D)return;const b=D.meta.tickets&&D.meta.tickets.built,age=b?(Date.now()-new Date(b))/6e4:null;$("dot").className="dot"+(age>45?" stale":"");$("livet").textContent=b?`live · graph built ${age<1?"just now":Math.round(age)+" min ago"} · checked ${new Date().toLocaleTimeString()}`:"live"}
-async function load(){try{const r=await fetch("/api/data?etag="+ETAG),j=await r.json();if(j.error)throw new Error(j.error);if(!j.unchanged){D=j;ETAG=j.etag;$("h1").textContent=(j.title||"Repo")+" Wrapped";document.title=(j.title||"Repo")+" Wrapped (live graph)";$("archp").textContent=j.commitAuthors?"Architecture overlay from the commit history in the graph (Rust files only): box colour = share of changed lines in that component; arrows point to what a component builds on.":$("archp").textContent;render()}status()}catch(e){$("dot").className="dot err";$("livet").textContent="graph server unreachable: "+e.message}}
+function status(){if(!D)return;const b=D.meta.tickets&&D.meta.tickets.built,age=b?(Date.now()-new Date(b))/6e4:null;$("dot").className="dot"+(age>45?" stale":"");$("livet").textContent=b?`${MODE=="wasm"?"in-page WASM":"server"} · graph built ${age<1?"just now":Math.round(age)+" min ago"} · checked ${new Date().toLocaleTimeString()}`:"live"}
+const QS=new URLSearchParams(location.search),SRC=QS.get("src")||"auto",RLURL=QS.get("rl")||"private/tickets-json.rl";let MODE=null,LASTSIG=null;
+function adopt(j,mode){D=Object.assign({layout:(window.WRAPPED_AREAS||[]).map(g=>[g[0],g[1],g[2]]),edges:window.WRAPPED_EDGES||[],loc:window.WRAPPED_LOC||null,title:window.WRAPPED_TITLE||"Relate"},j);$("h1").textContent=(D.title||"Repo")+" Wrapped";document.title=(D.title||"Repo")+" Wrapped (live graph)";$("archp").textContent=D.commitAuthors?"Architecture overlay from the commit history in the graph (Rust files only): box colour = share of changed lines in that component; arrows point to what a component builds on.":$("archp").textContent;MODE=mode;render()}
+async function loadServer(){const r=await fetch("/api/data?etag="+ETAG),j=await r.json();if(j.error)throw new Error(j.error);if(!j.unchanged){ETAG=j.etag;adopt(j,"server")}}
+async function loadWasm(bytes){adopt(await loadGraph(bytes),"wasm")}
+async function loadWasmUrl(){const r=await fetch(RLURL,{cache:"no-store"});if(!r.ok)throw new Error(RLURL+": HTTP "+r.status);const sig=r.headers.get("etag")||r.headers.get("last-modified")||"";if(sig&&sig==LASTSIG&&D)return;LASTSIG=sig;await loadWasm(new Uint8Array(await r.arrayBuffer()))}
+async function load(){try{if(SRC=="server"||SRC=="auto"&&MODE!="wasm"){try{await loadServer();status();return}catch(e){if(SRC=="server")throw e}}
+await loadWasmUrl();status()}catch(e){$("dot").className="dot err";$("livet").textContent=(MODE?MODE+": ":"")+e.message+" — pick a .rl file (JSON checkpoint) above, or start serve_rl.py"}}
+$("rlfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await loadWasm(new Uint8Array(await f.arrayBuffer()));MODE="wasm";status()}catch(err){$("dot").className="dot err";$("livet").textContent=err.message}};
 $("rsel").onchange=render;document.querySelectorAll("input[name=cm]").forEach(r=>r.onchange=render);load();setInterval(load,30000);
 </script></body></html>

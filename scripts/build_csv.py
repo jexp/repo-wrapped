@@ -229,6 +229,9 @@ meta = {pid: {"name": persons[pid]["name"], "file": f"{pid}.csv", "tz": TZ.get(p
 json.dump(meta, open(D + "manifest.json", "w"), indent=1)
 seen = set(a for rs in rows.values() for r in rs for a in (r["areas"].split("|") if r["areas"] else []) + ([r["area_primary"]] if r["area_primary"] else []))
 from loc import compute_loc
+import shutil
+_js = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "private", os.path.splitext(CFG.get("areas") or "")[0] + ".js")
+if CFG.get("areas") and os.path.exists(_js): shutil.copy(_js, D + "areas.js")   # JS mirror of area_of for index-rl.html in-page mode
 _loc = compute_loc(CFG) if CFG.get("loc", True) and True else None
 open(D + "bundle.js", "w").write("window.WRAPPED_LOC=" + json.dumps(_loc) + ";\nwindow.WRAPPED_MANIFEST=" + json.dumps(meta) + ";\nwindow.WRAPPED_AREAS=" + json.dumps(layout(seen)) + ";\nwindow.WRAPPED_EDGES=" + json.dumps(EDGES) + ";\nwindow.WRAPPED_TITLE=" + json.dumps(CFG.get("title") or CFG["name"]) + ";\nwindow.WRAPPED_GENERATED=" + json.dumps(dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")) + ";\nwindow.WRAPPED_REPOS=" + json.dumps([{"name": n, "github": r["github"]} for n, r in REPOS.items()]) + ";\nwindow.WRAPPED_DATA=" + json.dumps(bundle) + ";\n")
 
