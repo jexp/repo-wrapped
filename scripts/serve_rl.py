@@ -46,8 +46,16 @@ def build(clone):
         if c: c["areas"][area_of(t["path"])] += (t["a"] or 0) + (t["d"] or 0)
     for c in commits.values(): c["areas"] = dict(c["areas"])
     authors = authors and any(c["who"] for c in commits.values())
+    try:
+        disc = {d["id"]: dict(d, topics=[], links=[]) for d in q(clone, "MATCH (d:Discussion) RETURN d.id AS id, d.title AS title, d.date AS date, d.depth AS depth, d.summary AS summary, d.tool AS tool")}
+        for x in q(clone, "MATCH (d:Discussion)-[:ABOUT]->(t:Topic) RETURN d.id AS id, t.slug AS slug, t.title AS title"):
+            if x["id"] in disc: disc[x["id"]]["topics"].append({"slug": x["slug"], "title": x["title"]})
+        for x in q(clone, "MATCH (d:Discussion)-[r:DISCUSSES_PR|DISCUSSES_ADR|DISCUSSES_TICKET|DISCUSSES_ISSUE]->(x) RETURN d.id AS id, type(r) AS t, coalesce(x.identifier, toString(x.number)) AS ref"):
+            if x["id"] in disc: disc[x["id"]]["links"].append({"t": x["t"].replace("DISCUSSES_", "").lower(), "ref": x["ref"]})
+        discussions = list(disc.values())
+    except RuntimeError: discussions = []
     seen = {a for c in commits.values() for a in c["areas"]}
-    return {"meta": meta, "prs": prs, "tickets": tickets, "commits": list(commits.values()), "commitAuthors": authors,
+    return {"meta": meta, "prs": prs, "tickets": tickets, "commits": list(commits.values()), "discussions": discussions, "commitAuthors": authors,
             "layout": layout(seen), "edges": EDGES, "title": CFG.get("title") or CFG.get("name") or "Relate", "generatedAt": time.time()}
 
 def current():

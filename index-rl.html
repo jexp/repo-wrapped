@@ -27,7 +27,9 @@ input[type=file]{color:var(--mute)}#outs a{padding:3px 10px;border-radius:999px;
 </style>
 <style>.live{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}.dot{width:9px;height:9px;border-radius:50%;background:var(--b)}.dot.stale{background:var(--c)}.dot.err{background:var(--d)}
 .exp{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;border:1px solid var(--c);color:var(--c);font-size:12px;vertical-align:middle}
-.hb{display:grid;grid-template-columns:130px 1fr 130px;gap:8px;align-items:center;font-size:13px;margin:3px 0}.hb i{display:block;height:12px;border-radius:6px;background:var(--a)}.hb span:last-child{text-align:right;color:var(--mute)}
+.hb{display:grid;grid-template-columns:130px 1fr 130px;gap:8px;align-items:center;font-size:13px;margin:3px 0}.cloud{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;align-items:baseline;padding:10px 4px}.cloud a{cursor:pointer;text-decoration:none;line-height:1.15;font-weight:650;transition:opacity .15s}.cloud a:hover{opacity:.65}.cloud a.on{text-decoration:underline}
+.dl{border-top:1px solid var(--grid);padding:8px 0;font-size:13px}.dl summary{cursor:pointer}.dl small{color:var(--mute)}.tag{display:inline-block;padding:0 7px;border-radius:99px;border:1px solid var(--grid);font-size:11px;margin-left:4px;color:var(--mute)}.tag.deep{border-color:var(--a);color:var(--a)}
+.hb i{display:block;height:12px;border-radius:6px;background:var(--a)}.hb span:last-child{text-align:right;color:var(--mute)}
 a{color:var(--e)}</style></head><body>
 <header><div class="hd"><div><h1 id="h1">Repo Wrapped</h1><div class="sub">Experimental: fed live from the SDLC graph (<code>.rl</code>), relate repo only <span class="exp">experimental</span></div></div>
 <div class="rt"><div class="live"><span class="dot" id="dot"></span><span id="livet">connecting</span></div>
@@ -41,6 +43,8 @@ a{color:var(--e)}</style></head><body>
 <div class="card"><h2>PR lead time</h2><p>Median hours from open to merge, per week</p><div id="c_lead"></div></div>
 </div>
 <div class="card wide" style="margin-top:16px"><h2>Where the work landed</h2><p id="archp">Architecture overlay from the commit history in the graph: box colour = share of changed lines in that component; arrows point to what a component builds on.</p><div id="arch"></div></div>
+<div class="card wide" style="margin-top:16px"><h2>Discussions during the project</h2><p>Design, architecture, research, UX and AX discussions from the agent sessions, kept in the graph. Size = number of discussions in range; colour = area (the part before the dash in the topic id; words are coloured by their first letter group). Click a term to read them.
+<span style="float:right"><label><input type="radio" name="cm" value="topics" checked> topics</label> <label><input type="radio" name="cm" value="words"> words</label></span></p><div id="cloud"></div><div id="dlist"></div></div>
 <div class="grid" style="margin-top:16px">
 <div class="card"><h2>People</h2><p>Merged PRs and lines by author (open tickets assigned)</p><div id="who"></div></div>
 <div class="card"><h2>Commits by author</h2><p>All refs in the graph; agent = Co-Authored-By agent trailer</p><div id="cwho"></div></div>
@@ -84,6 +88,15 @@ bars("c_lead",W,[{name:"median hours",color:COLORS[4],stack:1,vals:pw.map(a=>med
 // arch
 const tot={},cnt={};cm.forEach(c=>Object.entries(c.areas).forEach(([a,l])=>{tot[a]=(tot[a]||0)+l;cnt[a]=(cnt[a]||0)+1}));const mx=Math.max(1,...Object.values(tot));
 $("arch").innerHTML=D.layout.length&&D.edges.length?archSVG(D.layout,tot,cnt,mx,D.edges):"<p>No layout in the config.</p>";if(D.layout.length&&D.edges.length)archHover();
+// discussions word cloud
+{const ds=(D.discussions||[]).filter(d=>inR(d.date)),mode=document.querySelector('input[name=cm]:checked').value,cnt={},label={};
+const AREA=["database","agent","cli","docs","engine","query","storage","surface","ux","ax","research","design","perf","test"];
+if(mode=="topics")ds.forEach(d=>d.topics.forEach(t=>{cnt[t.slug]=(cnt[t.slug]||0)+1;label[t.slug]=t.title||t.slug}));
+else{const stop=new Set("the a an and or of to in on for with is are was were be by as at it its this that from into not no we how what why when which than then via per vs use using used new add adds make makes more less one two out up over under about after before between across without within".split(" "));ds.forEach(d=>{const seen=new Set();((d.title||"")+" "+(d.topics.map(t=>t.title).join(" "))).toLowerCase().replace(/[^a-z0-9+#\- ]/g," ").split(/\s+/).forEach(w=>{if(w.length>2&&!stop.has(w)&&!/^\d+$/.test(w)&&!seen.has(w)){seen.add(w);cnt[w]=(cnt[w]||0)+1;label[w]=w}})})}
+const ent=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,mode=="words"?70:40),mxc=Math.max(1,...ent.map(e=>e[1])),pre=s=>s.split("-")[0],pals=[...new Set(ent.map(e=>pre(e[0])))].sort(),col=s=>COLORS[pals.indexOf(pre(s))%COLORS.length];
+$("cloud").className="cloud";$("cloud").innerHTML=ent.length?ent.sort(()=>0).sort((a,b)=>a[0]<b[0]?-1:1).map(([k,n])=>`<a data-k="${esc(k)}" style="font-size:${(13+30*Math.sqrt(n/mxc)).toFixed(1)}px;color:${col(k)}" title="${n} discussion${n>1?"s":""}">${esc(label[k])}</a>`).join(""):"<p>No discussions in the graph for this range.</p>";
+const show=k=>{const hit=ds.filter(d=>mode=="topics"?d.topics.some(t=>t.slug==k):((d.title||"")+" "+d.topics.map(t=>t.title).join(" ")).toLowerCase().includes(k));$("dlist").innerHTML=`<h3 style="margin:12px 0 4px;font-size:14px">${esc(label[k]||k)}: ${hit.length} discussion${hit.length>1?"s":""}</h3>`+hit.sort((a,b)=>(b.date||"")<(a.date||"")?-1:1).map(d=>`<details class="dl"><summary><b>${esc(d.title)}</b> <small>${esc(d.date||"")}</small><span class="tag ${/^deep/i.test(d.depth||"")?"deep":""}">${esc((d.depth||"").split(":")[0])}</span>${d.links.map(l=>`<span class="tag">${l.t} ${esc(l.ref)}</span>`).join("")}</summary><p style="margin:6px 0 0;color:var(--ink)">${esc(d.summary)}</p></details>`).join("")};
+$("cloud").querySelectorAll("a").forEach(a=>a.onclick=()=>{$("cloud").querySelectorAll("a").forEach(x=>x.classList.remove("on"));a.classList.add("on");show(a.dataset.k)})}
 // commits by author
 const CA={};cm.forEach(c=>{const k=c.who||"unknown",o=CA[k]=CA[k]||{n:0,ag:0,off:0,l:0};o.n++;if(c.agent)o.ag++;if(c.onMain===false)o.off++;o.l+=Object.values(c.areas).reduce((a,b)=>a+b,0)});
 $("cwho").innerHTML=D.commitAuthors?"<table><tr><th></th><th>commits</th><th>agent</th><th>off-main</th><th>.rs lines</th></tr>"+Object.entries(CA).sort((a,b)=>b[1].n-a[1].n).slice(0,12).map(([k,o])=>`<tr><td>${esc(k)}</td><td>${o.n}</td><td>${o.n?Math.round(100*o.ag/o.n):0}%</td><td>${o.off}</td><td>${fmt(o.l)}</td></tr>`).join("")+"</table>":"<p>Commit authors are not in the graph yet.</p>";
@@ -97,5 +110,5 @@ hb("kinds",Object.entries(K).sort((a,b)=>b[1][1]-a[1][1]).map(([k,[o,t]])=>[k,t,
 $("open").innerHTML=open.sort((a,b)=>b.n-a.n).slice(0,12).map(p=>`<div class="hb" style="grid-template-columns:60px 1fr 90px"><span>#${p.n}</span><span title="${esc(p.title)}" style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${p.draft?"[draft] ":""}${esc(p.title)}</span><span>${esc(p.review||"")}</span></div>`).join("")||"<p>none</p>"}
 function status(){if(!D)return;const b=D.meta.tickets&&D.meta.tickets.built,age=b?(Date.now()-new Date(b))/6e4:null;$("dot").className="dot"+(age>45?" stale":"");$("livet").textContent=b?`live · graph built ${age<1?"just now":Math.round(age)+" min ago"} · checked ${new Date().toLocaleTimeString()}`:"live"}
 async function load(){try{const r=await fetch("/api/data?etag="+ETAG),j=await r.json();if(j.error)throw new Error(j.error);if(!j.unchanged){D=j;ETAG=j.etag;$("h1").textContent=(j.title||"Repo")+" Wrapped";document.title=(j.title||"Repo")+" Wrapped (live graph)";$("archp").textContent=j.commitAuthors?"Architecture overlay from the commit history in the graph (Rust files only): box colour = share of changed lines in that component; arrows point to what a component builds on.":$("archp").textContent;render()}status()}catch(e){$("dot").className="dot err";$("livet").textContent="graph server unreachable: "+e.message}}
-$("rsel").onchange=render;load();setInterval(load,30000);
+$("rsel").onchange=render;document.querySelectorAll("input[name=cm]").forEach(r=>r.onchange=render);load();setInterval(load,30000);
 </script></body></html>
